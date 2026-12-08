@@ -1,0 +1,5 @@
+env.sh
+outputs
+.*.swp
+__pycache__/
+CLAUDE.md

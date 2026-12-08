@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec language lab notebook</title>
+<style>
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 900px; margin: 2em auto; padding: 0 1em; color: #222; }
+  nav button { font: inherit; padding: .4em 1em; border: 1px solid #ccc; background: #f6f6f6; cursor: pointer; }
+  nav button.active { background: #fff; border-bottom-color: #fff; font-weight: 600; }
+  section { display: none; border-top: 1px solid #ccc; padding-top: 1em; margin-top: -1px; }
+  section.active { display: block; }
+  .entry { margin-bottom: 1.5em; }
+  .entry h3 { margin-bottom: .2em; }
+  .date { color: #777; font-size: 90%; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: .3em .6em; }
+</style>
+</head>
+<body>
+<h1>Spec language lab notebook</h1>
+<nav>
+  <button class="active" onclick="show('log', this)">Running log</button>
+  <button onclick="show('summary', this)">Clean summary</button>
+</nav>
+
+<section id="log" class="active">
+  <!-- Newest entries first. -->
+  <div class="entry">
+    <h3>Spec language v0: migrate_configs, checkpoint 2</h3>
+    <div class="date">2026-12-08 &middot; run <code>speclang/migrate_configs/run1/checkpoint_2</code> (job 3359238)</div>
+    <p>Same pipeline, regenerated from scratch from the documentation for checkpoints 1 and 2 concatenated
+    (pattern rules, string templates, conditional replacement, rule validation).</p>
+    <table>
+      <tr><th>Tests passed</th><td>50 / 51 (core 1/1, functionality 19/19, regression 22/23, error 8/8)</td></tr>
+      <tr><th>Model calls</th><td>2 (no compiler rejections)</td></tr>
+      <tr><th>Tokens / cost</th><td>18,959 in + 50,306 out; $1.08</td></tr>
+      <tr><th>Spec size</th><td>base 572 lines; enrichment added 68 lines</td></tr>
+    </table>
+    <p>The one failure is the same test as in checkpoint 1 (<code>type_conversion_replace</code>, Python's <code>1 == True</code>).</p>
+  </div>
+  <div class="entry">
+    <h3>Spec language v0: first run on migrate_configs, checkpoint 1</h3>
+    <div class="date">2026-12-08 &middot; run <code>speclang/migrate_configs/run1/checkpoint_1</code> (job 3359212)</div>
+    <p>First implementation of the spec language (<code>docs/speclang_v0.md</code>): an LLM translates the task
+    documentation to a base spec, an LLM enriches it with <code>+</code> lines until it is compilable, and a
+    non-LLM compiler lowers it to Python. I/O is a hand-written wrapper. Model: <code>claude-opus-5-5</code>, effort high.</p>
+    <table>
+      <tr><th>Tests passed</th><td>22 / 23 (core 1/1, functionality 17/18, error 4/4)</td></tr>
+      <tr><th>Model calls</th><td>2 (one translate, one enrich; no compiler rejections)</td></tr>
+      <tr><th>Tokens / cost</th><td>12,575 in + 14,575 out; $0.34</td></tr>
+      <tr><th>Spec size</th><td>base 264 lines; enrichment added 23 lines; generated Python 243 lines</td></tr>
+    </table>
+    <p><b>The one failure</b> (<code>type_conversion_replace</code>): replacing the value <code>1</code> with <code>true</code>.
+    The spec says a rule is "applied" when the data changed, written as <code>replaced != data</code>. The spec language
+    inherits Python equality, where <code>1 == True</code>, so the rule was judged to have changed nothing.
+    This is a flaw in the language semantics, not in the LLM steps or the wrapper.</p>
+    <p><b>Observations.</b> The translator wrote a base spec that was already almost entirely in the compilable
+    <code>out == expression</code> form, so enrichment had little to do: 7 additions, 6 of them choices for cases the
+    documentation leaves open (unknown rule type, no-op rules, rename onto an existing key, rename across parents,
+    merge into a non-object) and 1 a constructive definition for <code>DeepMerge</code>, which the base spec stated
+    only by its properties. All base constraints ran as runtime checks during the tests without firing.</p>
+  </div>
+  <div class="entry">
+    <h3>Eval scaffold set up on the CSAIL SLURM cluster</h3>
+    <div class="date">2026-12-08</div>
+    <p>Installed the SlopCodeBench harness (<code>de70a47</code>) and problems (<code>9cd9ca3</code>: 36 problems, 196 checkpoints)
+    under <code>/data/lingo/jda/spec</code>. Jobs run on the <code>tig-cpu</code> partition.
+    Compute nodes have no Docker, so we use the harness's local (non-container) runtime, unlike the paper's fresh container per checkpoint.
+    Agent CLIs: Claude Code 2.1.337, Codex 0.174.0.</p>
+    <p><b>Sanity check</b> (no API calls): reference solutions for <code>file_backup</code> pass every test at all 4 checkpoints
+    (core/functionality/error/regression) under the local runtime.</p>
+    <p>The from-scratch baseline is implemented as truncated problem copies plus the harness's <code>one_shot</code> mode
+    (see <code>docs/slopcodebench.md</code>). No agent runs yet.</p>
+  </div>
+</section>
+
+<section id="summary">
+  <h3>Spec language v0 on migrate_configs (pure logic only; I/O hand-written)</h3>
+  <table>
+    <tr><th>Checkpoint</th><th>Tests passed</th><th>Model calls</th><th>Cost</th><th>Base spec</th><th>Added by enrichment</th></tr>
+    <tr><td>1</td><td>22 / 23</td><td>2</td><td>$0.34</td><td>264 lines</td><td>23 lines</td></tr>
+    <tr><td>2 (docs 1+2, from scratch)</td><td>50 / 51</td><td>2</td><td>$1.08</td><td>572 lines</td><td>68 lines</td></tr>
+  </table>
+  <p>Both failures are the same test: the spec language inherits Python equality, where <code>1 == True</code>.
+  One run per checkpoint, so no variance estimate. No SlopCodeBench agent baselines have been run yet.</p>
+</section>
+
+<script>
+function show(id, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
+}
+</script>
+</body>
+</html>
